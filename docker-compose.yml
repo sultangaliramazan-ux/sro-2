@@ -1,0 +1,39 @@
+services:
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  tomcat1:
+    build: .
+    image: cart-cluster-tomcat
+    hostname: tomcat1
+    environment:
+      NODE_NAME: tomcat1
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  tomcat2:
+    image: cart-cluster-tomcat
+    hostname: tomcat2
+    environment:
+      NODE_NAME: tomcat2
+    depends_on:
+      redis:
+        condition: service_healthy
+      tomcat1:
+        condition: service_started
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - tomcat1
+      - tomcat2
